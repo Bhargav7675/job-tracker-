@@ -1,4 +1,7 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { ApplicationStatus, Prisma } from "@prisma/client";
@@ -53,14 +56,22 @@ export default async function ApplicationsPage({ searchParams }: PageProps) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
-          Applications
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          {applications.length} application
-          {applications.length !== 1 ? "s" : ""} tracked
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
+            Applications
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            {applications.length} application
+            {applications.length !== 1 ? "s" : ""} tracked
+          </p>
+        </div>
+        <Button asChild>
+          <Link href="/applications/new">
+            <Plus className="h-4 w-4" />
+            Add manually
+          </Link>
+        </Button>
       </div>
 
       <Suspense fallback={<TableSkeleton />}>

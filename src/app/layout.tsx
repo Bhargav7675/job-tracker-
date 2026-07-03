@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Trackora — Job Application Intelligence",
+  title: "JobTrack AI — Job Application Intelligence",
   description:
     "AI-powered job application tracking dashboard with Gmail sync",
 };

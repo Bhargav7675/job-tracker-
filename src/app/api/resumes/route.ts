@@ -3,6 +3,7 @@ import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { setDefaultResume } from "@/lib/resumes";
 
 export async function GET() {
   const session = await auth();
@@ -58,13 +59,6 @@ export async function POST(request: Request) {
   const buffer = Buffer.from(await file.arrayBuffer());
   await writeFile(filePath, buffer);
 
-  if (isDefault) {
-    await db.resume.updateMany({
-      where: { userId: session.user.id },
-      data: { isDefault: false },
-    });
-  }
-
   const resume = await db.resume.create({
     data: {
       userId: session.user.id,
@@ -73,9 +67,15 @@ export async function POST(request: Request) {
       filePath: `uploads/${session.user.id}/${storedName}`,
       fileSize: file.size,
       mimeType: file.type,
-      isDefault,
+      isDefault: false,
     },
   });
+
+  if (isDefault) {
+    await setDefaultResume(session.user.id, resume.id);
+    const updated = await db.resume.findUnique({ where: { id: resume.id } });
+    return NextResponse.json(updated, { status: 201 });
+  }
 
   return NextResponse.json(resume, { status: 201 });
 }

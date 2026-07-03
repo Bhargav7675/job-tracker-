@@ -5,6 +5,7 @@ import {
   extractCompanyFromSender,
   extractCompanyFromSubject,
 } from "@/services/ai/classify";
+import { getDefaultResumeId } from "@/lib/resumes";
 
 const STATUS_PRIORITY: Record<ApplicationStatus, number> = {
   APPLIED: 1,
@@ -59,18 +60,7 @@ export async function findOrCreateApplication(
 
   if (existing) return existing;
 
-  const defaultResume = await db.resume.findFirst({
-    where: { userId, isDefault: true },
-    select: { id: true },
-  });
-
-  const fallbackResume =
-    defaultResume ??
-    (await db.resume.findFirst({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      select: { id: true },
-    }));
+  const defaultResumeId = await getDefaultResumeId(userId);
 
   return db.application.create({
     data: {
@@ -88,7 +78,7 @@ export async function findOrCreateApplication(
         : null,
       aiSummary: result.summary,
       confidenceScore: result.confidenceScore,
-      resumeId: fallbackResume?.id ?? null,
+      resumeId: defaultResumeId,
     },
   });
 }

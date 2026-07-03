@@ -37,7 +37,7 @@ export function TopBar({
   const firstName = userName?.split(" ")[0] ?? "there";
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#06080f]/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0b0c14]/80 backdrop-blur-xl">
       <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <Button

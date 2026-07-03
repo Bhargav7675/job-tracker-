@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 const kpiConfig = [
   {
     key: "totalApplications" as const,
-    label: "Applications",
+    label: "Total Applications",
     icon: Briefcase,
     color: "text-violet-400",
     bg: "bg-violet-500/12",
@@ -37,7 +37,7 @@ const kpiConfig = [
   },
   {
     key: "offers" as const,
-    label: "Offers",
+    label: "Offers / Next Step",
     icon: Gift,
     color: "text-emerald-400",
     bg: "bg-emerald-500/12",

@@ -83,10 +83,10 @@ export const GMAIL_JOB_FULL_HISTORY_QUERY =
   '-in:spam -in:trash (apply OR applying OR application OR interview OR assessment OR rejection OR recruiter OR offer OR position OR hiring OR greenhouse OR workday OR lever OR icims OR successfactors OR ashby OR smartrecruiters OR "thank you for applying" OR "application received" OR "keep track of your application")';
 
 export function getGmailSyncQuery(): string {
-  return process.env.GMAIL_SYNC_QUERY ?? GMAIL_JOB_FULL_HISTORY_QUERY;
+  return process.env.GMAIL_SYNC_QUERY ?? GMAIL_FULL_INBOX_QUERY;
 }
 
 export function getGmailSyncBatchSize(): number {
-  const size = Number(process.env.GMAIL_SYNC_BATCH_SIZE ?? "50");
+  const size = Number(process.env.GMAIL_SYNC_BATCH_SIZE ?? "100");
   return Number.isFinite(size) && size > 0 ? Math.min(size, 100) : 50;
 }

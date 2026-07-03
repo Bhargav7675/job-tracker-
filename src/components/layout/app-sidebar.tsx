@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { AiAssistantTrigger } from "@/components/dashboard/ai-assistant";
 
 const navItems = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -62,7 +63,7 @@ export function AppSidebar({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-white/[0.06] bg-[#06080f]/98 backdrop-blur-xl transition-transform duration-300 lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-white/[0.06] bg-[#0b0c14]/98 backdrop-blur-xl transition-transform duration-300 lg:static lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -77,7 +78,7 @@ export function AppSidebar({
               <Activity className="h-4 w-4 text-white pulse-dot" />
             </div>
             <span className="text-base font-semibold text-zinc-100">
-              Trackora
+              JobTrack AI
             </span>
           </Link>
           <Button
@@ -135,11 +136,9 @@ export function AppSidebar({
               </span>
             </div>
             <p className="mb-3 text-xs leading-relaxed text-zinc-400">
-              Ask anything about your applications, interview prep, or follow-ups.
+              Ask anything about your applications...
             </p>
-            <Button size="sm" className="w-full">
-              Ask AI
-            </Button>
+            <AiAssistantTrigger />
           </div>
         </div>
 

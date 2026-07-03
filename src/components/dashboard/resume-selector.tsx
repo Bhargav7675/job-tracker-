@@ -17,7 +17,9 @@ export function ResumeSelector({
   currentResumeId,
 }: ResumeSelectorProps) {
   const router = useRouter();
-  const [selected, setSelected] = useState(currentResumeId ?? "");
+  const defaultId =
+    resumes.find((r) => r.isDefault)?.id ?? currentResumeId ?? "";
+  const [selected, setSelected] = useState(currentResumeId ?? defaultId);
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {

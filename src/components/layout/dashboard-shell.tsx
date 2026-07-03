@@ -25,7 +25,7 @@ interface DashboardShellProps {
 const MOBILE_NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/applications", label: "Applications", icon: Briefcase },
-  { href: "/applications", label: "Add", icon: Plus, isAction: true },
+  { href: "/applications/new", label: "Add", icon: Plus, isAction: true },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/settings", label: "More", icon: MoreHorizontal },
 ];
@@ -60,7 +60,7 @@ export function DashboardShell({
         </main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/[0.06] bg-[#06080f]/95 backdrop-blur-xl lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/[0.06] bg-[#0b0c14]/95 backdrop-blur-xl lg:hidden">
         <div className="flex items-center justify-around px-2 py-2 safe-area-pb">
           {MOBILE_NAV.map(({ href, label, icon: Icon, isAction }) => {
             if (isAction) {

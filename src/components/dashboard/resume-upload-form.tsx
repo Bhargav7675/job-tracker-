@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { Resume } from "@prisma/client";
-import { FileText, Star, Trash2, Upload } from "lucide-react";
+import { FileText, Star, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,6 +23,21 @@ export function ResumeUploadForm({ resumes }: { resumes: Resume[] }) {
   const [isDefault, setIsDefault] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [settingDefault, setSettingDefault] = useState<string | null>(null);
+
+  const setAsDefault = async (resumeId: string) => {
+    setSettingDefault(resumeId);
+    try {
+      await fetch(`/api/resumes/${resumeId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isDefault: true }),
+      });
+      router.refresh();
+    } finally {
+      setSettingDefault(null);
+    }
+  };
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,6 +165,16 @@ export function ResumeUploadForm({ resumes }: { resumes: Resume[] }) {
                       </p>
                     </div>
                   </div>
+                  {!resume.isDefault && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={settingDefault === resume.id}
+                      onClick={() => setAsDefault(resume.id)}
+                    >
+                      {settingDefault === resume.id ? "Setting..." : "Set default"}
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>
