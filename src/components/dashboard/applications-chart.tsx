@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  Area,
-  AreaChart,
   CartesianGrid,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -23,6 +23,9 @@ export function ApplicationsChart({ data }: ApplicationsChartProps) {
           { month: "Jan", applications: 0 },
           { month: "Feb", applications: 0 },
           { month: "Mar", applications: 0 },
+          { month: "Apr", applications: 0 },
+          { month: "May", applications: 0 },
+          { month: "Jun", applications: 0 },
         ];
 
   return (
@@ -32,21 +35,21 @@ export function ApplicationsChart({ data }: ApplicationsChartProps) {
         <p className="text-sm text-zinc-500">Monthly application volume</p>
       </CardHeader>
       <CardContent>
-        <div className="h-[260px] w-full">
+        <div className="h-[280px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart
+            <LineChart
               data={chartData}
-              margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+              margin={{ top: 10, right: 16, left: -16, bottom: 0 }}
             >
               <defs>
-                <linearGradient id="purpleGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0} />
+                <linearGradient id="lineGradient" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#7C3AED" />
+                  <stop offset="100%" stopColor="#A78BFA" />
                 </linearGradient>
               </defs>
               <CartesianGrid
                 strokeDasharray="3 3"
-                stroke="rgba(255,255,255,0.05)"
+                stroke="rgba(255,255,255,0.04)"
                 vertical={false}
               />
               <XAxis
@@ -54,6 +57,7 @@ export function ApplicationsChart({ data }: ApplicationsChartProps) {
                 axisLine={false}
                 tickLine={false}
                 tick={{ fill: "#71717A", fontSize: 12 }}
+                dy={8}
               />
               <YAxis
                 axisLine={false}
@@ -63,29 +67,34 @@ export function ApplicationsChart({ data }: ApplicationsChartProps) {
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#111827",
-                  border: "1px solid rgba(255,255,255,0.1)",
+                  backgroundColor: "#0d1117",
+                  border: "1px solid rgba(139,92,246,0.25)",
                   borderRadius: "12px",
-                  boxShadow: "0 20px 40px rgba(0,0,0,0.4)",
+                  boxShadow: "0 20px 40px rgba(0,0,0,0.5)",
                 }}
-                labelStyle={{ color: "#A1A1AA" }}
-                itemStyle={{ color: "#C4B5FD" }}
+                labelStyle={{ color: "#A1A1AA", marginBottom: 4 }}
+                itemStyle={{ color: "#C4B5FD", fontWeight: 600 }}
+                cursor={{ stroke: "rgba(139,92,246,0.3)", strokeWidth: 1 }}
               />
-              <Area
+              <Line
                 type="monotone"
                 dataKey="applications"
-                stroke="#8B5CF6"
+                stroke="url(#lineGradient)"
                 strokeWidth={2.5}
-                fill="url(#purpleGradient)"
-                dot={{ fill: "#8B5CF6", strokeWidth: 0, r: 4 }}
+                dot={{
+                  fill: "#0d1117",
+                  stroke: "#8B5CF6",
+                  strokeWidth: 2,
+                  r: 4,
+                }}
                 activeDot={{
                   r: 6,
-                  fill: "#A78BFA",
-                  stroke: "#8B5CF6",
+                  fill: "#8B5CF6",
+                  stroke: "#C4B5FD",
                   strokeWidth: 2,
                 }}
               />
-            </AreaChart>
+            </LineChart>
           </ResponsiveContainer>
         </div>
       </CardContent>

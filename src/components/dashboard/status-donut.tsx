@@ -18,36 +18,40 @@ export function StatusDonutChart({ data }: StatusDonutChartProps) {
 
   if (total === 0) {
     return (
-      <Card className="h-full">
+      <Card className="h-full w-full xl:w-[380px] xl:shrink-0">
         <CardHeader className="pb-2">
           <CardTitle>Status Distribution</CardTitle>
           <p className="text-sm text-zinc-500">Breakdown by current status</p>
         </CardHeader>
         <CardContent className="flex h-[320px] items-center justify-center">
-          <p className="text-sm text-zinc-500">No application data yet</p>
+          <div className="text-center">
+            <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full border border-white/10 bg-white/[0.03]">
+              <span className="text-2xl text-zinc-600">—</span>
+            </div>
+            <p className="text-sm text-zinc-500">No application data yet</p>
+          </div>
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <Card className="h-full">
+    <Card className="h-full w-full xl:w-[380px] xl:shrink-0">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base font-semibold">
-          Applications by Status
-        </CardTitle>
+        <CardTitle>Status Distribution</CardTitle>
+        <p className="text-sm text-zinc-500">Breakdown by current status</p>
       </CardHeader>
       <CardContent>
-        <div className="relative h-[200px] w-full">
+        <div className="relative mx-auto h-[220px] w-full max-w-[280px]">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
                 data={data}
                 cx="50%"
                 cy="50%"
-                innerRadius={60}
-                outerRadius={85}
-                paddingAngle={3}
+                innerRadius={68}
+                outerRadius={95}
+                paddingAngle={4}
                 dataKey="count"
                 strokeWidth={0}
               >
@@ -57,9 +61,10 @@ export function StatusDonutChart({ data }: StatusDonutChartProps) {
               </Pie>
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#111827",
-                  border: "1px solid rgba(255,255,255,0.1)",
+                  backgroundColor: "#0d1117",
+                  border: "1px solid rgba(139,92,246,0.25)",
                   borderRadius: "12px",
+                  boxShadow: "0 16px 32px rgba(0,0,0,0.5)",
                 }}
                 formatter={(value, _name, props) => [
                   `${value} applications`,
@@ -71,22 +76,27 @@ export function StatusDonutChart({ data }: StatusDonutChartProps) {
             </PieChart>
           </ResponsiveContainer>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-3xl font-bold text-zinc-100">{total}</span>
+            <span className="text-3xl font-bold tracking-tight kpi-value">
+              {total}
+            </span>
             <span className="text-xs text-zinc-500">Total</span>
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="mt-5 space-y-2">
           {data.map((item) => (
-            <div key={item.prismaStatus} className="flex items-center gap-2">
+            <div
+              key={item.prismaStatus}
+              className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-white/[0.03]"
+            >
               <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                className="h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-white/10"
                 style={{ backgroundColor: item.fill }}
               />
-              <span className="truncate text-xs text-zinc-400">
+              <span className="flex-1 truncate text-xs text-zinc-400">
                 {APPLICATION_STATUS_LABELS[item.prismaStatus]}
               </span>
-              <span className="ml-auto text-xs font-medium text-zinc-300">
+              <span className="text-xs font-semibold tabular-nums text-zinc-300">
                 {item.count}
               </span>
             </div>

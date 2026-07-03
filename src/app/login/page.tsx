@@ -1,36 +1,49 @@
 import { signIn } from "@/lib/auth";
-import { Activity } from "lucide-react";
+import { Activity, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md space-y-8 text-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary glow-purple">
-            <Activity className="h-7 w-7 text-white pulse-dot" />
+    <div className="dashboard-bg relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.15),transparent_70%)]" />
+
+      <div className="relative w-full max-w-md space-y-8">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-violet-600 shadow-xl glow-purple">
+            <Activity className="h-8 w-8 text-white pulse-dot" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold">Trackora</h1>
-            <p className="text-muted-foreground mt-2">
+            <h1 className="text-3xl font-bold tracking-tight text-zinc-100">
+              Trackora
+            </h1>
+            <p className="mt-2 text-sm text-zinc-500">
               AI-powered job application intelligence
             </p>
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-8 card-surface space-y-6">
-          <p className="text-sm text-muted-foreground">
-            Connect your Google account to automatically scan Gmail for job
-            application updates and track your progress.
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0d1117]/90 p-8 card-surface backdrop-blur-sm">
+          <div className="mb-6 flex items-center gap-2 rounded-xl border border-violet-500/20 bg-violet-500/10 px-3 py-2">
+            <Sparkles className="h-4 w-4 text-violet-400" />
+            <span className="text-xs text-violet-300">
+              Automatically scans Gmail for job updates
+            </span>
+          </div>
+
+          <p className="mb-6 text-sm leading-relaxed text-zinc-400">
+            Connect your Google account to scan Gmail for job application
+            updates, classify emails with AI, and track your progress in one
+            dashboard.
           </p>
+
           <form
             action={async () => {
               "use server";
               await signIn("google", { redirectTo: "/" });
             }}
           >
-            <Button type="submit" className="w-full h-11">
-              <svg className="h-5 w-5 mr-2" viewBox="0 0 24 24">
+            <Button type="submit" className="h-11 w-full text-base">
+              <svg className="mr-2 h-5 w-5" viewBox="0 0 24 24">
                 <path
                   fill="currentColor"
                   d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -52,6 +65,10 @@ export default function LoginPage() {
             </Button>
           </form>
         </div>
+
+        <p className="text-center text-xs text-zinc-600">
+          Secure OAuth · Tokens never exposed to the browser
+        </p>
       </div>
     </div>
   );

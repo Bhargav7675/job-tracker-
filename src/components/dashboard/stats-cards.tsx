@@ -2,9 +2,7 @@ import {
   Briefcase,
   CalendarCheck,
   ClipboardList,
-  MessageCircle,
-  TrendingDown,
-  TrendingUp,
+  Gift,
   XCircle,
   Clock,
 } from "lucide-react";
@@ -15,94 +13,82 @@ import { cn } from "@/lib/utils";
 const kpiConfig = [
   {
     key: "totalApplications" as const,
-    label: "Total Applications",
+    label: "Applications",
     icon: Briefcase,
     color: "text-violet-400",
-    bg: "bg-violet-500/10",
-    trend: "+12%",
-    trendUp: true,
+    bg: "bg-violet-500/12",
+    ring: "ring-violet-500/20",
   },
   {
     key: "interviews" as const,
     label: "Interviews",
     icon: CalendarCheck,
     color: "text-blue-400",
-    bg: "bg-blue-500/10",
-    trend: "+8%",
-    trendUp: true,
+    bg: "bg-blue-500/12",
+    ring: "ring-blue-500/20",
   },
   {
     key: "assessments" as const,
     label: "Assessments",
     icon: ClipboardList,
     color: "text-amber-400",
-    bg: "bg-amber-500/10",
-    trend: "+15%",
-    trendUp: true,
+    bg: "bg-amber-500/12",
+    ring: "ring-amber-500/20",
   },
   {
-    key: "positiveResponses" as const,
-    label: "Positive Responses",
-    icon: MessageCircle,
+    key: "offers" as const,
+    label: "Offers",
+    icon: Gift,
     color: "text-emerald-400",
-    bg: "bg-emerald-500/10",
-    trend: "+3%",
-    trendUp: true,
+    bg: "bg-emerald-500/12",
+    ring: "ring-emerald-500/20",
   },
   {
     key: "rejections" as const,
     label: "Rejections",
     icon: XCircle,
     color: "text-red-400",
-    bg: "bg-red-500/10",
-    trend: "-5%",
-    trendUp: false,
+    bg: "bg-red-500/12",
+    ring: "ring-red-500/20",
   },
   {
     key: "noResponse" as const,
     label: "No Response",
     icon: Clock,
     color: "text-zinc-400",
-    bg: "bg-zinc-500/10",
-    trend: "-2%",
-    trendUp: false,
+    bg: "bg-zinc-500/12",
+    ring: "ring-zinc-500/20",
   },
 ];
 
 export function StatsCards({ stats }: { stats: DashboardStats }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-6">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6">
       {kpiConfig.map((kpi) => (
         <Card
           key={kpi.key}
-          className="transition-all duration-300 hover:border-white/[0.12]"
+          className="card-hover group overflow-hidden"
         >
-          <CardContent className="p-4 sm:p-5">
+          <CardContent className="relative p-4 sm:p-5">
             <div
               className={cn(
-                "mb-3 flex h-9 w-9 items-center justify-center rounded-xl",
-                kpi.bg
+                "mb-3 flex h-10 w-10 items-center justify-center rounded-xl ring-1",
+                kpi.bg,
+                kpi.ring
               )}
             >
               <kpi.icon className={cn("h-4 w-4", kpi.color)} />
             </div>
-            <p className="mb-1 text-xs text-zinc-500">{kpi.label}</p>
-            <p className="text-2xl font-bold tracking-tight text-zinc-100">
+            <p className="mb-1 text-xs font-medium text-zinc-500">{kpi.label}</p>
+            <p className="text-2xl font-bold tracking-tight kpi-value sm:text-3xl">
               {stats[kpi.key]}
             </p>
             <div
               className={cn(
-                "mt-2 flex items-center gap-1 text-xs font-medium",
-                kpi.trendUp ? "text-emerald-400" : "text-red-400"
+                "pointer-events-none absolute -right-4 -top-4 h-20 w-20 rounded-full opacity-0 blur-2xl transition-opacity group-hover:opacity-100",
+                kpi.bg
               )}
-            >
-              {kpi.trendUp ? (
-                <TrendingUp className="h-3 w-3" />
-              ) : (
-                <TrendingDown className="h-3 w-3" />
-              )}
-              {kpi.trend} vs last month
-            </div>
+            />
           </CardContent>
         </Card>
       ))}

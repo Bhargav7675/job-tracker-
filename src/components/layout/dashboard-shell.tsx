@@ -41,7 +41,7 @@ export function DashboardShell({
   const pathname = usePathname();
 
   return (
-    <div className="flex min-h-screen bg-[#0b0c14]">
+    <div className="dashboard-bg flex min-h-screen">
       <AppSidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
@@ -55,14 +55,13 @@ export function DashboardShell({
           onSync={onSync}
           syncing={syncing}
         />
-        <main className="flex-1 overflow-y-auto pb-20 lg:pb-0">
+        <main className="flex-1 overflow-y-auto pb-24 lg:pb-0">
           <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">{children}</div>
         </main>
       </div>
 
-      {/* Mobile Bottom Nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/[0.06] bg-[#0a0b12]/95 backdrop-blur-md lg:hidden">
-        <div className="flex items-center justify-around px-2 py-2">
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/[0.06] bg-[#06080f]/95 backdrop-blur-xl lg:hidden">
+        <div className="flex items-center justify-around px-2 py-2 safe-area-pb">
           {MOBILE_NAV.map(({ href, label, icon: Icon, isAction }) => {
             if (isAction) {
               return (
@@ -71,7 +70,7 @@ export function DashboardShell({
                   href={href}
                   className="flex flex-col items-center -mt-5"
                 >
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-lg glow-purple">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-violet-600 text-white shadow-lg glow-purple">
                     <Icon className="h-6 w-6" />
                   </div>
                 </Link>
@@ -86,11 +85,11 @@ export function DashboardShell({
                 key={href}
                 href={href}
                 className={cn(
-                  "flex flex-col items-center gap-1 px-3 py-2 text-xs transition-colors",
+                  "flex flex-col items-center gap-1 px-3 py-2 text-[10px] font-medium transition-colors",
                   isActive ? "text-violet-400" : "text-zinc-500"
                 )}
               >
-                <Icon className="h-5 w-5" />
+                <Icon className={cn("h-5 w-5", isActive && "text-violet-400")} />
                 {label}
               </Link>
             );

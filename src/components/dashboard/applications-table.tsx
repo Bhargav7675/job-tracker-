@@ -186,7 +186,7 @@ export function ApplicationsTable({
                         {formatDate(app.appliedDate)}
                       </td>
                       <td className="hidden px-6 py-4 text-zinc-500 lg:table-cell">
-                        {app.resume?.name ?? "—"}
+                        {app.resume?.fileName ?? "—"}
                       </td>
                       <td className="px-6 py-4 text-right">
                         <Button variant="outline" size="sm" asChild>

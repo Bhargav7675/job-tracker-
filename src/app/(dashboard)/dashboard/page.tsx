@@ -41,6 +41,17 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
+            Dashboard
+          </h2>
+          <p className="mt-1 text-sm text-zinc-500">
+            Track your job search at a glance
+          </p>
+        </div>
+      </div>
+
       {!gmailConnected && (
         <Card className="border-amber-500/20 bg-amber-500/5">
           <CardContent className="flex flex-col items-start justify-between gap-3 py-4 sm:flex-row sm:items-center">

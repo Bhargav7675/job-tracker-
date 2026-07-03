@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText } from "lucide-react";
+import type { ComponentType } from "react";
+import { ArrowLeft, Calendar, FileText, Hash } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { StatusBadge } from "@/components/dashboard/status-badge";
@@ -10,7 +11,6 @@ import { ResumeSelector } from "@/components/dashboard/resume-selector";
 import { AiSummaryCard } from "@/components/applications/ai-summary-card";
 import { EmailPreview } from "@/components/application/email-preview";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { EmailStatus } from "@prisma/client";
 import { formatDate } from "@/lib/utils";
@@ -47,76 +47,98 @@ export default async function ApplicationDetailPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <Link
-          href="/applications"
-          className="mb-4 inline-flex items-center gap-2 text-sm text-zinc-500 transition-colors hover:text-zinc-200"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Applications
-        </Link>
+      <Link
+        href="/applications"
+        className="inline-flex items-center gap-2 text-sm text-zinc-500 transition-colors hover:text-violet-400"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to Applications
+      </Link>
 
+      <div className="rounded-2xl border border-white/[0.07] bg-[#0d1117]/80 p-5 card-surface sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <CompanyLogo company={application.companyName} size="lg" />
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-xl font-semibold text-zinc-100 lg:text-2xl">
+              <h1 className="text-xl font-bold tracking-tight text-zinc-100 sm:text-2xl">
                 {application.jobTitle ?? "Role not specified"}
               </h1>
               <StatusBadge status={application.latestStatus} />
             </div>
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1.5 text-sm text-zinc-500">
               {application.companyName}
-              {application.roleId && ` · ${application.roleId}`}
+              {application.roleId && (
+                <span className="ml-2 font-mono text-xs text-zinc-600">
+                  {application.roleId}
+                </span>
+              )}
             </p>
           </div>
         </div>
       </div>
 
       <Tabs defaultValue="overview">
-        <TabsList className="bg-[#12141f]">
+        <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="timeline">Timeline</TabsTrigger>
           <TabsTrigger value="emails">Emails</TabsTrigger>
-          <TabsTrigger value="notes">Notes</TabsTrigger>
           <TabsTrigger value="files">Files</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="space-y-6 lg:col-span-2">
-              {application.aiSummary && (
+              {application.aiSummary ? (
                 <AiSummaryCard
                   summary={application.aiSummary}
                   confidenceScore={application.confidenceScore}
                   nextStep={application.nextStep}
                   deadline={application.deadline}
                 />
+              ) : (
+                <Card>
+                  <CardContent className="py-10 text-center text-sm text-zinc-500">
+                    No AI summary available yet. Sync Gmail to generate insights.
+                  </CardContent>
+                </Card>
               )}
               <ApplicationTimeline emails={application.emails} />
             </div>
+
             <div className="space-y-6">
               <Card>
                 <CardHeader>
                   <CardTitle>Application Info</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <InfoRow label="Company" value={application.companyName} />
                   <InfoRow
+                    icon={Hash}
+                    label="Company"
+                    value={application.companyName}
+                  />
+                  <InfoRow
+                    icon={FileText}
                     label="Role"
                     value={application.jobTitle ?? "—"}
                   />
-                  <InfoRow label="Role ID" value={application.roleId ?? "—"} />
                   <InfoRow
+                    icon={Hash}
+                    label="Role ID"
+                    value={application.roleId ?? "—"}
+                  />
+                  <InfoRow
+                    icon={Calendar}
                     label="Applied Date"
                     value={formatDate(application.appliedDate)}
                   />
                   <InfoRow
+                    icon={FileText}
                     label="Resume Used"
                     value={application.resume?.fileName ?? "Not assigned"}
                   />
                 </CardContent>
               </Card>
+
               {latestEmail && (
                 <EmailPreview
                   email={{
@@ -130,9 +152,10 @@ export default async function ApplicationDetailPage({
                   showCta={showCta}
                 />
               )}
+
               <Card>
                 <CardHeader>
-                  <CardTitle>Resume Used</CardTitle>
+                  <CardTitle>Resume</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <ResumeSelector
@@ -166,26 +189,24 @@ export default async function ApplicationDetailPage({
                 showCta={email.classification === "ASSESSMENT"}
               />
             ))}
+            {application.emails.length === 0 && (
+              <Card>
+                <CardContent className="py-12 text-center text-sm text-zinc-500">
+                  No emails linked to this application.
+                </CardContent>
+              </Card>
+            )}
           </div>
-        </TabsContent>
-
-        <TabsContent value="notes">
-          <Card>
-            <CardContent className="p-6">
-              <p className="text-sm text-zinc-500">
-                No notes yet. Add notes to track your interview prep and
-                follow-ups.
-              </p>
-            </CardContent>
-          </Card>
         </TabsContent>
 
         <TabsContent value="files">
           <Card>
             <CardContent className="p-6">
               {application.resume ? (
-                <div className="flex items-center gap-3">
-                  <FileText className="h-8 w-8 text-violet-400" />
+                <div className="flex items-center gap-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-500/15 ring-1 ring-violet-500/25">
+                    <FileText className="h-6 w-6 text-violet-400" />
+                  </div>
                   <div>
                     <p className="font-medium text-zinc-200">
                       {application.resume.fileName}
@@ -208,11 +229,26 @@ export default async function ApplicationDetailPage({
   );
 }
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoRow({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+}) {
   return (
-    <div>
-      <p className="text-xs text-zinc-500">{label}</p>
-      <p className="mt-0.5 text-sm font-medium text-zinc-200">{value}</p>
+    <div className="flex items-start gap-3">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.04]">
+        <Icon className="h-3.5 w-3.5 text-zinc-500" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs text-zinc-500">{label}</p>
+        <p className="mt-0.5 truncate text-sm font-medium text-zinc-200">
+          {value}
+        </p>
+      </div>
     </div>
   );
 }
