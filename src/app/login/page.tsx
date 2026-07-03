@@ -11,7 +11,7 @@ export default function LoginPage() {
             <Activity className="h-7 w-7 text-white pulse-dot" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold">JobTrack AI</h1>
+            <h1 className="text-2xl font-bold">Trackora</h1>
             <p className="text-muted-foreground mt-2">
               AI-powered job application intelligence
             </p>

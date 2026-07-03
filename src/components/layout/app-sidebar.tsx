@@ -77,7 +77,7 @@ export function AppSidebar({
               <Activity className="h-4 w-4 text-white pulse-dot" />
             </div>
             <span className="text-base font-semibold text-zinc-100">
-              JobTrack AI
+              Trackora
             </span>
           </Link>
           <Button
