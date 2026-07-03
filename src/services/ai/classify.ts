@@ -1,0 +1,235 @@
+import OpenAI from "openai";
+import type { EmailStatus } from "@prisma/client";
+import type { ClassificationResult, ParsedEmail } from "@/types";
+
+function getOpenAIClient() {
+  return new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
+  });
+}
+
+const CLASSIFICATION_PROMPT = `You are an expert job application email classifier. Analyze the email and return a JSON object with:
+
+{
+  "classification": one of: APPLICATION_CONFIRMATION, REJECTION, ASSESSMENT, INTERVIEW, RECRUITER_POSITIVE_REPLY, OFFER, FOLLOW_UP_REQUIRED, NOT_RELEVANT,
+  "confidenceScore": number between 0 and 1,
+  "summary": brief 1-2 sentence summary of the email,
+  "extracted": {
+    "companyName": string or null,
+    "jobTitle": string or null,
+    "roleId": string or null (job requisition ID, req ID, job ID if mentioned),
+    "appliedDate": ISO date string or null,
+    "latestStatus": string or null,
+    "nextStep": string or null (what the candidate should do next),
+    "deadline": ISO date string or null (any mentioned deadline)
+  }
+}
+
+Classification guidelines:
+- APPLICATION_CONFIRMATION: automated confirmation after applying, "thank you for applying", application received
+- REJECTION: rejection or "not moving forward" emails
+- ASSESSMENT: coding tests, take-home assignments, HackerRank, etc.
+- INTERVIEW: interview invitations or scheduling
+- RECRUITER_POSITIVE_REPLY: positive human responses from recruiters
+- OFFER: job offers or offer letters
+- FOLLOW_UP_REQUIRED: emails requiring candidate action
+- NOT_RELEVANT: unrelated to job applications (newsletters, marketing, unrelated receipts)
+
+Return ONLY valid JSON, no markdown.`;
+
+const JOB_SIGNAL_PATTERN =
+  /apply|application|interview|assessment|rejection|recruiter|offer|position|role|hiring|careers|talent|workday|greenhouse|lever|icims|successfactors|hackerrank|codility|job\s?id|req\s?id|requisition|candidate|onboarding|moved forward|not selected|unfortunately/i;
+
+const JOB_SENDER_PATTERN =
+  /(workday|greenhouse|lever|icims|successfactors|smartrecruiters|ashby|bamboohr|taleo|careers|\.jobs|talent|recruit|amazon\.jobs|myworkdayjobs|jobvite|breezy|rippling)/i;
+
+export function isLikelyJobEmail(email: ParsedEmail): boolean {
+  const haystack =
+    `${email.subject} ${email.sender} ${email.snippet} ${email.body.slice(0, 500)}`.toLowerCase();
+  return JOB_SIGNAL_PATTERN.test(haystack) || JOB_SENDER_PATTERN.test(email.sender);
+}
+
+export function extractCompanyFromSubject(subject: string): string | null {
+  const patterns = [
+    /thank you for applying(?:\s+to)?\s+(.+?)(?:\s*[-–—|!]|$)/i,
+    /application (?:received|submitted|confirmed)(?:\s+(?:for|to|at|with))?\s+(.+?)(?:\s*[-–—|!]|$)/i,
+    /your application (?:to|at|with)\s+(.+?)(?:\s*[-–—|!]|$)/i,
+    /keep track of your application(?:\s+at)?\s+(.+?)(?:\s*[-–—|!]|$)/i,
+    /(?:update on|status of) your application (?:to|at|with)\s+(.+?)(?:\s*[-–—|!]|$)/i,
+  ];
+
+  for (const pattern of patterns) {
+    const match = subject.match(pattern);
+    if (match?.[1]) {
+      return match[1].trim().replace(/\s+/g, " ");
+    }
+  }
+
+  return null;
+}
+
+export function extractCompanyFromSender(sender: string): string | null {
+  const domain = sender.split("@")[1]?.toLowerCase();
+  if (!domain) return null;
+
+  const known: Record<string, string> = {
+    "amazon.jobs": "Amazon",
+    "mail.amazon.jobs": "Amazon",
+    "google.com": "Google",
+    "meta.com": "Meta",
+    "facebook.com": "Meta",
+    "facebookmail.com": "Meta",
+    "ashbyhq.com": "Ashby",
+    "myworkday.com": "Workday",
+    "greenhouse-mail.io": "Greenhouse",
+  };
+
+  for (const [key, name] of Object.entries(known)) {
+    if (domain.includes(key.split(".")[0]!)) {
+      if (key.startsWith("greenhouse")) return null;
+      return name;
+    }
+  }
+
+  if (domain.includes("amazon")) return "Amazon";
+  if (domain.includes("facebook") || domain.includes("meta")) return "Meta";
+  if (domain.includes("google")) return "Google";
+  if (domain.includes("greenhouse")) return null;
+  if (domain.includes("workday")) return null;
+  if (domain.includes("ashby")) return "Ashby";
+
+  const skip = new Set([
+    "mail",
+    "jobs",
+    "careers",
+    "noreply",
+    "no-reply",
+    "us",
+    "em",
+    "io",
+    "com",
+    "net",
+    "org",
+    "co",
+    "my",
+  ]);
+  const parts = domain.split(".").filter((part) => !skip.has(part));
+  const name = parts[parts.length - 1] ?? parts[0];
+  if (!name) return null;
+
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+function getFallbackResult(email: ParsedEmail): ClassificationResult {
+  const subject = email.subject.toLowerCase();
+  let classification: EmailStatus = "NOT_RELEVANT";
+
+  if (
+    subject.includes("reject") ||
+    subject.includes("not moving forward") ||
+    subject.includes("not selected") ||
+    subject.includes("unfortunately")
+  ) {
+    classification = "REJECTION";
+  } else if (subject.includes("interview")) {
+    classification = "INTERVIEW";
+  } else if (subject.includes("assessment") || subject.includes("hackerrank")) {
+    classification = "ASSESSMENT";
+  } else if (subject.includes("offer")) {
+    classification = "OFFER";
+  } else if (
+    subject.includes("application") ||
+    subject.includes("applying") ||
+    subject.includes("applied") ||
+    subject.includes("received") ||
+    subject.includes("submitted")
+  ) {
+    classification = "APPLICATION_CONFIRMATION";
+  } else if (isLikelyJobEmail(email)) {
+    classification = "APPLICATION_CONFIRMATION";
+  }
+
+  const companyName =
+    extractCompanyFromSubject(email.subject) ??
+    extractCompanyFromSender(email.sender);
+
+  return {
+    classification,
+    confidenceScore: classification === "NOT_RELEVANT" ? 0.2 : 0.45,
+    summary: email.snippet,
+    extracted: {
+      companyName,
+      jobTitle: null,
+      roleId: null,
+      appliedDate: email.receivedAt.toISOString(),
+      latestStatus: classification,
+      nextStep: null,
+      deadline: null,
+      confidenceScore: classification === "NOT_RELEVANT" ? 0.2 : 0.45,
+    },
+  };
+}
+
+export async function classifyAndExtractEmail(
+  email: ParsedEmail,
+  options: { forceAi?: boolean } = {}
+): Promise<ClassificationResult> {
+  if (!options.forceAi && !isLikelyJobEmail(email)) {
+    return getFallbackResult(email);
+  }
+
+  const emailContent = `
+Subject: ${email.subject}
+From: ${email.sender}
+Date: ${email.receivedAt.toISOString()}
+Snippet: ${email.snippet}
+Body: ${email.body.slice(0, 4000)}
+`.trim();
+
+  try {
+    const response = await getOpenAIClient().chat.completions.create({
+      model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+      messages: [
+        { role: "system", content: CLASSIFICATION_PROMPT },
+        { role: "user", content: emailContent },
+      ],
+      response_format: { type: "json_object" },
+      temperature: 0.1,
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      return getFallbackResult(email);
+    }
+
+    const parsed = JSON.parse(content) as {
+      classification: string;
+      confidenceScore: number;
+      summary: string;
+      extracted: ClassificationResult["extracted"];
+    };
+
+    const companyName =
+      parsed.extracted?.companyName ??
+      extractCompanyFromSubject(email.subject) ??
+      extractCompanyFromSender(email.sender);
+
+    return {
+      classification: parsed.classification as EmailStatus,
+      confidenceScore: parsed.confidenceScore ?? 0.5,
+      summary: parsed.summary ?? "",
+      extracted: {
+        companyName,
+        jobTitle: parsed.extracted?.jobTitle ?? null,
+        roleId: parsed.extracted?.roleId ?? null,
+        appliedDate: parsed.extracted?.appliedDate ?? null,
+        latestStatus: parsed.extracted?.latestStatus ?? null,
+        nextStep: parsed.extracted?.nextStep ?? null,
+        deadline: parsed.extracted?.deadline ?? null,
+        confidenceScore: parsed.confidenceScore ?? 0.5,
+      },
+    };
+  } catch {
+    return getFallbackResult(email);
+  }
+}
