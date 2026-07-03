@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { Resume } from "@prisma/client";
-import { FileText, Star, Upload } from "lucide-react";
+import { FileText, Pencil, Star, Trash2, Upload, X, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -24,6 +24,10 @@ export function ResumeUploadForm({ resumes }: { resumes: Resume[] }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [settingDefault, setSettingDefault] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const setAsDefault = async (resumeId: string) => {
     setSettingDefault(resumeId);
@@ -36,6 +40,55 @@ export function ResumeUploadForm({ resumes }: { resumes: Resume[] }) {
       router.refresh();
     } finally {
       setSettingDefault(null);
+    }
+  };
+
+  const startRename = (resume: Resume) => {
+    setRenamingId(resume.id);
+    setRenameValue(resume.name);
+    setConfirmDeleteId(null);
+  };
+
+  const cancelRename = () => {
+    setRenamingId(null);
+    setRenameValue("");
+  };
+
+  const saveRename = async (resumeId: string) => {
+    const trimmed = renameValue.trim();
+    if (!trimmed) return;
+
+    try {
+      const res = await fetch(`/api/resumes/${resumeId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error ?? "Rename failed");
+      }
+      cancelRename();
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Rename failed");
+    }
+  };
+
+  const deleteResume = async (resumeId: string) => {
+    setDeletingId(resumeId);
+    try {
+      const res = await fetch(`/api/resumes/${resumeId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error ?? "Delete failed");
+      }
+      setConfirmDeleteId(null);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -61,8 +114,21 @@ export function ResumeUploadForm({ resumes }: { resumes: Resume[] }) {
         body: formData,
       });
 
+      const raw = await res.text();
+      let data: { error?: string } = {};
+      if (raw) {
+        try {
+          data = JSON.parse(raw) as { error?: string };
+        } catch {
+          throw new Error(
+            res.ok
+              ? "Upload succeeded but response was invalid"
+              : "Upload failed — server error. Try again or contact support."
+          );
+        }
+      }
+
       if (!res.ok) {
-        const data = await res.json();
         throw new Error(data.error ?? "Upload failed");
       }
 
@@ -79,7 +145,7 @@ export function ResumeUploadForm({ resumes }: { resumes: Resume[] }) {
 
   return (
     <div className="space-y-6">
-      <Card>
+      <Card className="glass-card">
         <CardHeader>
           <CardTitle className="text-base">Upload Resume</CardTitle>
           <CardDescription>
@@ -127,7 +193,7 @@ export function ResumeUploadForm({ resumes }: { resumes: Resume[] }) {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="glass-card">
         <CardHeader>
           <CardTitle className="text-base">Your Resumes</CardTitle>
         </CardHeader>
@@ -142,38 +208,124 @@ export function ResumeUploadForm({ resumes }: { resumes: Resume[] }) {
               {resumes.map((resume) => (
                 <div
                   key={resume.id}
-                  className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] p-4"
+                  className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-500/10">
-                      <FileText className="h-5 w-5 text-violet-400" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="font-medium text-zinc-200">
-                          {resume.name}
-                        </p>
-                        {resume.isDefault && (
-                          <Badge variant="secondary" className="gap-1">
-                            <Star className="h-3 w-3" />
-                            Default
-                          </Badge>
-                        )}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-500/10">
+                        <FileText className="h-5 w-5 text-violet-400" />
                       </div>
-                      <p className="text-xs text-zinc-500">
-                        {(resume.fileSize / 1024).toFixed(0)} KB
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        {renamingId === resume.id ? (
+                          <div className="flex items-center gap-2">
+                            <Input
+                              value={renameValue}
+                              onChange={(e) => setRenameValue(e.target.value)}
+                              className="h-8 text-sm"
+                              autoFocus
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") saveRename(resume.id);
+                                if (e.key === "Escape") cancelRename();
+                              }}
+                            />
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 shrink-0 text-emerald-400"
+                              onClick={() => saveRename(resume.id)}
+                            >
+                              <Check className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 shrink-0"
+                              onClick={cancelRename}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <p className="truncate font-medium text-zinc-200">
+                              {resume.name}
+                            </p>
+                            {resume.isDefault && (
+                              <Badge variant="secondary" className="gap-1 shrink-0">
+                                <Star className="h-3 w-3" />
+                                Default
+                              </Badge>
+                            )}
+                          </div>
+                        )}
+                        <p className="text-xs text-zinc-500">
+                          {resume.fileName} · {(resume.fileSize / 1024).toFixed(0)} KB
+                        </p>
+                      </div>
                     </div>
+
+                    {renamingId !== resume.id && (
+                      <div className="flex shrink-0 items-center gap-1">
+                        {!resume.isDefault && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={settingDefault === resume.id}
+                            onClick={() => setAsDefault(resume.id)}
+                            className="hidden text-xs sm:inline-flex"
+                          >
+                            {settingDefault === resume.id ? "..." : "Default"}
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-zinc-400 hover:text-zinc-200"
+                          onClick={() => startRename(resume)}
+                          title="Rename"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-zinc-400 hover:text-red-400"
+                          onClick={() =>
+                            setConfirmDeleteId(
+                              confirmDeleteId === resume.id ? null : resume.id
+                            )
+                          }
+                          title="Delete"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                  {!resume.isDefault && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={settingDefault === resume.id}
-                      onClick={() => setAsDefault(resume.id)}
-                    >
-                      {settingDefault === resume.id ? "Setting..." : "Set default"}
-                    </Button>
+
+                  {confirmDeleteId === resume.id && (
+                    <div className="mt-3 flex items-center justify-between rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2">
+                      <p className="text-xs text-red-300">
+                        Delete this resume? Linked applications will be unassigned.
+                      </p>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          disabled={deletingId === resume.id}
+                          onClick={() => deleteResume(resume.id)}
+                        >
+                          {deletingId === resume.id ? "Deleting..." : "Delete"}
+                        </Button>
+                      </div>
+                    </div>
                   )}
                 </div>
               ))}

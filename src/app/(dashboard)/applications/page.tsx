@@ -5,6 +5,10 @@ import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { ApplicationStatus, Prisma } from "@prisma/client";
+import {
+  applicationLatestEmailInclude,
+  sortApplicationsByLatestActivity,
+} from "@/lib/applications";
 import { ApplicationsTable } from "@/components/dashboard/applications-table";
 import { TableSkeleton } from "@/components/dashboard/loading-state";
 
@@ -38,11 +42,10 @@ export default async function ApplicationsPage({ searchParams }: PageProps) {
     ...(params.resume === "unassigned" && { resumeId: null }),
   };
 
-  const [applications, companyRows] = await Promise.all([
+  const [applicationsRaw, companyRows] = await Promise.all([
     db.application.findMany({
       where,
-      include: { resume: true },
-      orderBy: { updatedAt: "desc" },
+      include: { resume: true, ...applicationLatestEmailInclude },
     }),
     db.application.findMany({
       where: { userId: session.user.id },
@@ -52,24 +55,26 @@ export default async function ApplicationsPage({ searchParams }: PageProps) {
     }),
   ]);
 
+  const applications = sortApplicationsByLatestActivity(applicationsRaw);
+
   const companies = companyRows.map((c) => c.companyName);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
             Applications
           </h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            {applications.length} application
-            {applications.length !== 1 ? "s" : ""} tracked
+          <p className="mt-0.5 text-sm text-zinc-500">
+            {applications.length} tracked
           </p>
         </div>
-        <Button asChild>
+        <Button asChild size="sm" className="shrink-0">
           <Link href="/applications/new">
             <Plus className="h-4 w-4" />
-            Add manually
+            <span className="hidden sm:inline">Add manually</span>
+            <span className="sm:hidden">Add</span>
           </Link>
         </Button>
       </div>

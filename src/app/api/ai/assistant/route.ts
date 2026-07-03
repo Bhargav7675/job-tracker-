@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
-import OpenAI from "openai";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { BRAND } from "@/lib/brand";
+import {
+  chatCompletion,
+  getActiveAiProvider,
+  getAiSetupHint,
+} from "@/lib/ai-provider";
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -14,59 +19,78 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Question is required" }, { status: 400 });
   }
 
-  const applications = await db.application.findMany({
-    where: { userId: session.user.id },
-    include: {
-      resume: { select: { name: true } },
-      emails: {
-        orderBy: { receivedAt: "desc" },
-        take: 3,
-        select: { subject: true, classification: true, receivedAt: true },
-      },
-    },
-    orderBy: { updatedAt: "desc" },
-    take: 50,
-  });
+  if (!getActiveAiProvider()) {
+    return NextResponse.json(
+      { error: `AI assistant is not configured. ${getAiSetupHint()}` },
+      { status: 503 }
+    );
+  }
 
-  const context = applications.map((app) => ({
-    company: app.companyName,
-    role: app.jobTitle,
-    status: app.latestStatus,
-    applied: app.appliedDate?.toISOString().slice(0, 10),
-    nextStep: app.nextStep,
-    resume: app.resume?.name,
-    recentEmails: app.emails.map((e) => ({
-      subject: e.subject,
-      type: e.classification,
-      date: e.receivedAt.toISOString().slice(0, 10),
-    })),
-  }));
+  const userId = session.user.id;
+  const [total, statusCounts, recentApps] = await Promise.all([
+    db.application.count({ where: { userId } }),
+    db.application.groupBy({
+      by: ["latestStatus"],
+      where: { userId },
+      _count: true,
+    }),
+    db.application.findMany({
+      where: { userId },
+      select: {
+        companyName: true,
+        jobTitle: true,
+        roleId: true,
+        latestStatus: true,
+        appliedDate: true,
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 20,
+    }),
+  ]);
+
+  const statusLine = statusCounts
+    .map((s) => `${s.latestStatus}:${s._count}`)
+    .join(", ");
+
+  const recentLine = recentApps
+    .map((app) => {
+      const role = app.jobTitle?.slice(0, 40) ?? app.roleId ?? "—";
+      const date = app.appliedDate?.toISOString().slice(0, 10) ?? "—";
+      return `${app.companyName} | ${role} | ${app.latestStatus} | ${date}`;
+    })
+    .join("\n");
+
+  const context = `Total applications: ${total}
+Status breakdown: ${statusLine || "none"}
+Recent applications (up to 20):
+${recentLine || "none"}`;
 
   try {
-    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-    const response = await openai.chat.completions.create({
-      model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+    const answer = await chatCompletion({
       messages: [
         {
           role: "system",
-          content: `You are a helpful job search assistant for JobTrack AI. Answer using the user's application data. Be concise, actionable, and specific. If data is empty, say so and suggest syncing Gmail or adding applications manually.
+          content: `You are a helpful job search assistant for ${BRAND.name}. Answer using the user's application data below. Be concise (2-4 sentences unless they ask for a list). If data is empty, suggest syncing Gmail.
 
-Application data:
-${JSON.stringify(context, null, 2)}`,
+${context}`,
         },
         { role: "user", content: question },
       ],
       temperature: 0.4,
+      model:
+        process.env.GROQ_CHAT_MODEL ??
+        process.env.GROQ_MODEL ??
+        "llama-3.1-8b-instant",
     });
 
-    const answer =
-      response.choices[0]?.message?.content ??
-      "I couldn't generate a response. Please try again.";
-
     return NextResponse.json({ answer });
-  } catch {
+  } catch (error) {
+    console.error("AI assistant error:", error);
+    const message =
+      error instanceof Error ? error.message : "Unknown error";
+
     return NextResponse.json(
-      { error: "AI assistant unavailable. Check OPENAI_API_KEY." },
+      { error: `AI assistant unavailable: ${message}` },
       { status: 500 }
     );
   }

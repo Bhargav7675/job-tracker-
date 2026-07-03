@@ -40,5 +40,6 @@ export async function GET() {
   return NextResponse.json({
     connected,
     lastSyncAt: gmailAccount?.lastSyncAt ?? null,
+    gmailEmail: session.user.email ?? null,
   });
 }

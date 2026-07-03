@@ -72,6 +72,11 @@ export async function POST(request: Request) {
       filePath = `metadata://${file.name}`;
     }
 
+    const existingCount = await db.resume.count({
+      where: { userId: session.user.id },
+    });
+    const shouldBeDefault = isDefault || existingCount === 0;
+
     const resume = await db.resume.create({
       data: {
         userId: session.user.id,
@@ -84,7 +89,7 @@ export async function POST(request: Request) {
       },
     });
 
-    if (isDefault) {
+    if (shouldBeDefault) {
       await setDefaultResume(session.user.id, resume.id);
       const updated = await db.resume.findUnique({ where: { id: resume.id } });
       return NextResponse.json(updated, { status: 201 });

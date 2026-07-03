@@ -5,9 +5,10 @@ import { classifyAndExtractEmail, isLikelyJobEmail } from "@/services/ai/classif
 import {
   findOrCreateApplication,
   updateApplicationFromEmail,
+  rebuildApplicationsPerConfirmation,
 } from "@/services/applications/aggregate";
 import type { Prisma } from "@prisma/client";
-import { getGmailSyncBatchSize } from "@/types";
+import { getGmailSyncBatchSize, getGmailSyncQueryForType } from "@/types";
 import type { ParsedEmail } from "@/types";
 
 async function processMessage(userId: string, message: ParsedEmail) {
@@ -22,7 +23,8 @@ async function processMessage(userId: string, message: ParsedEmail) {
 
   if (existing) return false;
 
-  const result = await classifyAndExtractEmail(message);
+  const likelyJob = isLikelyJobEmail(message);
+  const result = await classifyAndExtractEmail(message, { forceAi: likelyJob });
 
   if (result.classification === "NOT_RELEVANT") {
     await db.applicationEmail.create({
@@ -113,8 +115,18 @@ async function applyClassificationToStoredEmail(
 }
 
 export async function reclassifyMisclassifiedEmails(userId: string) {
+  const twoWeeksAgo = new Date();
+  twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
+
   const candidates = await db.applicationEmail.findMany({
-    where: { userId, classification: "NOT_RELEVANT" },
+    where: {
+      userId,
+      receivedAt: { gte: twoWeeksAgo },
+      OR: [
+        { classification: "NOT_RELEVANT" },
+        { applicationId: null, classification: { not: "NOT_RELEVANT" } },
+      ],
+    },
     orderBy: { receivedAt: "desc" },
   });
 
@@ -132,7 +144,9 @@ export async function reclassifyMisclassifiedEmails(userId: string) {
       receivedAt: row.receivedAt,
     };
 
-    if (!isLikelyJobEmail(message)) continue;
+    const shouldForceAi =
+      row.classification === "NOT_RELEVANT" || isLikelyJobEmail(message);
+    if (!shouldForceAi) continue;
 
     const result = await classifyAndExtractEmail(message, { forceAi: true });
     if (result.classification === "NOT_RELEVANT") continue;
@@ -152,6 +166,12 @@ export async function reclassifyMisclassifiedEmails(userId: string) {
     emailsUpdated,
     scanned: candidates.length,
   };
+}
+
+export async function rebuildApplicationsFromEmails(userId: string) {
+  const reclassified = await reclassifyMisclassifiedEmails(userId);
+  const rebuilt = await rebuildApplicationsPerConfirmation(userId);
+  return { ...reclassified, ...rebuilt };
 }
 
 export interface SyncBatchResult {
@@ -191,10 +211,12 @@ export async function syncGmailBatch(
 
   try {
     const gmail = await getGmailClient(userId);
+    const query = getGmailSyncQueryForType(options.type ?? "FULL");
     const { messages, nextPageToken } = await fetchMessageBatch(
       gmail,
       batchSize,
-      options.pageToken
+      options.pageToken,
+      query
     );
 
     let processed = 0;

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { syncGmailForUser } from "@/services/gmail/sync";
-import { markStaleApplications } from "@/services/applications/aggregate";
+import { syncGmailForUser, rebuildApplicationsFromEmails } from "@/services/gmail/sync";
+import { markStaleApplications, backfillApplicationMetadata } from "@/services/applications/aggregate";
 
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
@@ -21,6 +21,8 @@ export async function GET(request: Request) {
     try {
       const result = await syncGmailForUser(account.userId, "INCREMENTAL");
       await markStaleApplications(account.userId);
+      await rebuildApplicationsFromEmails(account.userId);
+      await backfillApplicationMetadata(account.userId);
       results.push({ userId: account.userId, ...result, success: true });
     } catch (error) {
       results.push({

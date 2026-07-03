@@ -1,12 +1,6 @@
-import OpenAI from "openai";
 import type { EmailStatus } from "@prisma/client";
 import type { ClassificationResult, ParsedEmail } from "@/types";
-
-function getOpenAIClient() {
-  return new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
-  });
-}
+import { chatCompletion } from "@/lib/ai-provider";
 
 const CLASSIFICATION_PROMPT = `You are an expert job application email classifier. Analyze the email and return a JSON object with:
 
@@ -38,7 +32,7 @@ Classification guidelines:
 Return ONLY valid JSON, no markdown.`;
 
 const JOB_SIGNAL_PATTERN =
-  /apply|application|interview|assessment|rejection|recruiter|offer|position|role|hiring|careers|talent|workday|greenhouse|lever|icims|successfactors|hackerrank|codility|job\s?id|req\s?id|requisition|candidate|onboarding|moved forward|not selected|unfortunately/i;
+  /apply|applying|application|interview|assessment|rejection|recruiter|offer|position|role|hiring|careers|talent|workday|greenhouse|lever|icims|successfactors|hackerrank|codility|job\s?id|req\s?id|requisition|candidate|onboarding|moved forward|not selected|unfortunately|thank you for|received your|interest in|submitted your|confirmation/i;
 
 const JOB_SENDER_PATTERN =
   /(workday|greenhouse|lever|icims|successfactors|smartrecruiters|ashby|bamboohr|taleo|careers|\.jobs|talent|recruit|amazon\.jobs|myworkdayjobs|jobvite|breezy|rippling)/i;
@@ -49,12 +43,50 @@ export function isLikelyJobEmail(email: ParsedEmail): boolean {
   return JOB_SIGNAL_PATTERN.test(haystack) || JOB_SENDER_PATTERN.test(email.sender);
 }
 
+export function extractRoleIdFromText(
+  subject: string,
+  body = ""
+): string | null {
+  const text = `${subject} ${body.slice(0, 3000)}`;
+  const blocklist = new Set([
+    "relative",
+    "absolute",
+    "important",
+    "ffffff",
+    "000000",
+    "confirmation",
+    "application",
+  ]);
+
+  const patterns = [
+    /\((?:ID|Id|id|Job ID|Req(?:uisition)?(?: ID)?)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,})\)/,
+    /\b(?:job|req(?:uisition)?|requisition|position|role)\s*(?:id|#|number|no\.?)?\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,})\b/i,
+    /\b(JR\d{4,})\b/i,
+    /\b(REQ-?\d{4,})\b/i,
+    /\b(R\d{6,})\b/i,
+  ];
+
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match?.[1]) {
+      const id = match[1].trim();
+      if (id.length <= 20 && !blocklist.has(id.toLowerCase())) {
+        return id;
+      }
+    }
+  }
+
+  return null;
+}
+
 export function extractJobTitleFromText(
   subject: string,
   body = ""
 ): string | null {
   const text = `${subject} ${body.slice(0, 500)}`;
   const patterns = [
+    /interest in (?:the\s+)?(.+?)(?:\s*\(|\s+at\s+|\s+-\s+|,\s*ID\b|$)/i,
+    /(?:for|to)\s+the\s+(.+?)\s+(?:role|position|job)\b/i,
     /(?:application|applied|applying)(?:\s+for)?[:\s]+(.+?)(?:\s+at\s+|\s+-\s+|\s+\||$)/i,
     /(?:position|role|job)[:\s]+(.+?)(?:\s+at\s+|\s+-\s+|\s+\||$)/i,
     /(?:for the|for)\s+(.+?)\s+(?:position|role|opening)/i,
@@ -65,7 +97,9 @@ export function extractJobTitleFromText(
     const match = text.match(pattern);
     if (match?.[1]) {
       const title = match[1].trim().replace(/\s+/g, " ");
-      if (title.length >= 3 && title.length <= 80) return title;
+      if (title.length >= 3 && title.length <= 80 && !title.toLowerCase().includes("has been received")) {
+        return title;
+      }
     }
   }
 
@@ -73,6 +107,9 @@ export function extractJobTitleFromText(
 }
 
 export function extractCompanyFromSubject(subject: string): string | null {
+  const amazonJobs = subject.match(/amazon\.jobs/i);
+  if (amazonJobs) return "Amazon";
+
   const patterns = [
     /thank you for applying(?:\s+to)?\s+(.+?)(?:\s*[-–—|!]|$)/i,
     /application (?:received|submitted|confirmed)(?:\s+(?:for|to|at|with))?\s+(.+?)(?:\s*[-–—|!]|$)/i,
@@ -114,6 +151,7 @@ export function extractCompanyFromSender(sender: string): string | null {
     }
   }
 
+  if (domain.includes("nvidia")) return "NVIDIA";
   if (domain.includes("amazon")) return "Amazon";
   if (domain.includes("facebook") || domain.includes("meta")) return "Meta";
   if (domain.includes("google")) return "Google";
@@ -180,6 +218,10 @@ function getFallbackResult(email: ParsedEmail): ClassificationResult {
     extractJobTitleFromText(email.subject, email.body) ??
     extractJobTitleFromText(email.snippet);
 
+  const roleId =
+    extractRoleIdFromText(email.subject, email.body) ??
+    extractRoleIdFromText(email.snippet);
+
   return {
     classification,
     confidenceScore: classification === "NOT_RELEVANT" ? 0.2 : 0.45,
@@ -187,7 +229,7 @@ function getFallbackResult(email: ParsedEmail): ClassificationResult {
     extracted: {
       companyName,
       jobTitle,
-      roleId: null,
+      roleId,
       appliedDate: email.receivedAt.toISOString(),
       latestStatus: classification,
       nextStep: null,
@@ -214,20 +256,16 @@ Body: ${email.body.slice(0, 4000)}
 `.trim();
 
   try {
-    const response = await getOpenAIClient().chat.completions.create({
-      model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+    const content = await chatCompletion({
       messages: [
         { role: "system", content: CLASSIFICATION_PROMPT },
         { role: "user", content: emailContent },
       ],
-      response_format: { type: "json_object" },
+      jsonMode: true,
       temperature: 0.1,
+      model:
+        process.env.GROQ_MODEL ?? "llama-3.1-8b-instant",
     });
-
-    const content = response.choices[0]?.message?.content;
-    if (!content) {
-      return getFallbackResult(email);
-    }
 
     const parsed = JSON.parse(content) as {
       classification: string;
@@ -246,6 +284,11 @@ Body: ${email.body.slice(0, 4000)}
       extractJobTitleFromText(email.subject, email.body) ??
       extractJobTitleFromText(email.snippet);
 
+    const roleId =
+      parsed.extracted?.roleId ??
+      extractRoleIdFromText(email.subject, email.body) ??
+      extractRoleIdFromText(email.snippet);
+
     return {
       classification: parsed.classification as EmailStatus,
       confidenceScore: parsed.confidenceScore ?? 0.5,
@@ -253,7 +296,7 @@ Body: ${email.body.slice(0, 4000)}
       extracted: {
         companyName,
         jobTitle,
-        roleId: parsed.extracted?.roleId ?? null,
+        roleId,
         appliedDate: parsed.extracted?.appliedDate ?? null,
         latestStatus: parsed.extracted?.latestStatus ?? null,
         nextStep: parsed.extracted?.nextStep ?? null,

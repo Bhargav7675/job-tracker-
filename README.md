@@ -1,4 +1,4 @@
-# JobTrack AI
+# Trackora
 
 AI-powered Job Application Intelligence Dashboard. Connects to Gmail via Google OAuth, automatically scans job application emails, classifies them with AI, and displays everything in a premium dark-mode dashboard.
 

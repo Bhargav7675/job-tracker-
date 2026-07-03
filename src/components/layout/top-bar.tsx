@@ -4,12 +4,15 @@ import { useEffect, useState } from "react";
 import { Menu, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { BRAND } from "@/lib/brand";
+import { CommandPalette } from "@/components/layout/command-palette";
 
 interface TopBarProps {
   onMenuClick?: () => void;
   userName?: string | null;
   onSync?: () => void;
   syncing?: boolean;
+  syncProgress?: number | null;
 }
 
 function getGreeting() {
@@ -24,13 +27,18 @@ export function TopBar({
   userName,
   onSync,
   syncing,
+  syncProgress,
 }: TopBarProps) {
   const [gmailConnected, setGmailConnected] = useState<boolean | null>(null);
+  const [gmailEmail, setGmailEmail] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/gmail/connect")
       .then((res) => res.json())
-      .then((data) => setGmailConnected(data.connected))
+      .then((data) => {
+        setGmailConnected(data.connected);
+        setGmailEmail(data.gmailEmail ?? null);
+      })
       .catch(() => setGmailConnected(false));
   }, []);
 
@@ -38,8 +46,16 @@ export function TopBar({
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0b0c14]/80 backdrop-blur-xl">
-      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-3">
+      {syncing && syncProgress != null && (
+        <div className="h-0.5 w-full bg-white/5">
+          <div
+            className="h-full bg-violet-500 transition-all duration-300"
+            style={{ width: `${syncProgress}%` }}
+          />
+        </div>
+      )}
+      <div className="flex h-14 min-w-0 items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <Button
             variant="ghost"
             size="icon"
@@ -49,17 +65,18 @@ export function TopBar({
             <Menu className="h-5 w-5" />
           </Button>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold tracking-tight text-zinc-100 sm:text-xl">
+            <h1 className="truncate text-sm font-semibold tracking-tight text-zinc-100 sm:text-xl">
               {getGreeting()}, {firstName}
             </h1>
-            <p className="hidden text-xs text-zinc-500 sm:block">
-              Here&apos;s your job search overview
+            <p className="mt-0.5 hidden max-w-[220px] truncate text-xs text-zinc-500 lg:block">
+              {BRAND.tagline}
             </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <GmailStatus connected={gmailConnected} />
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <CommandPalette />
+          <GmailStatus connected={gmailConnected} email={gmailEmail} />
 
           {onSync && (
             <Button
@@ -81,7 +98,13 @@ export function TopBar({
   );
 }
 
-function GmailStatus({ connected }: { connected: boolean | null }) {
+function GmailStatus({
+  connected,
+  email,
+}: {
+  connected: boolean | null;
+  email?: string | null;
+}) {
   if (connected === null) {
     return (
       <div className="h-8 w-28 animate-pulse rounded-xl bg-white/5 sm:w-52" />
@@ -93,8 +116,11 @@ function GmailStatus({ connected }: { connected: boolean | null }) {
       <div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-2.5 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
         <div className="flex items-center gap-1.5 sm:gap-2">
           <GoogleIcon />
-          <span className="hidden text-sm font-medium text-zinc-200 sm:inline">
-            Gmail Connected
+          <span
+            className="hidden max-w-[220px] truncate text-sm font-medium text-zinc-200 sm:inline"
+            title={email ?? undefined}
+          >
+            {email ?? "Gmail Connected"}
           </span>
           <span className="text-xs font-medium text-emerald-400 sm:hidden">
             Gmail

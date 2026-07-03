@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity,
   Briefcase,
   Calendar,
   FileText,
@@ -19,13 +18,16 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { AiAssistantTrigger } from "@/components/dashboard/ai-assistant";
+import { BRAND } from "@/lib/brand";
+import { PremiumCaption } from "@/components/ui/premium-caption";
+import { TrackoraLogo } from "@/components/ui/trackora-logo";
 
 const navItems = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/applications", label: "Applications", icon: Briefcase },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/resumes", label: "Resumes", icon: FileText },
-  { href: "/insights", label: "AI Insights", icon: Sparkles },
+  { href: "/insights", label: "AI Insights", icon: Sparkles, pro: true },
   { href: "/timeline", label: "Email Timeline", icon: Mail },
   { href: "/contacts", label: "Contacts", icon: Users },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -63,23 +65,26 @@ export function AppSidebar({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-white/[0.06] bg-[#0b0c14]/98 backdrop-blur-xl transition-transform duration-300 lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex h-full w-64 shrink-0 flex-col border-r border-white/[0.06] bg-[#0b0c14]/98 backdrop-blur-xl transition-transform duration-300 lg:static lg:h-full lg:min-h-0 lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >
         {/* Logo */}
-        <div className="flex h-16 items-center justify-between px-5">
+        <div className="flex h-16 items-center justify-between px-4">
           <Link
             href="/dashboard"
             className="flex items-center gap-2.5"
             onClick={onClose}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary shadow-lg shadow-violet-600/30">
-              <Activity className="h-4 w-4 text-white pulse-dot" />
+            <TrackoraLogo size="md" />
+            <div className="min-w-0">
+              <span className="block text-base font-semibold tracking-tight text-zinc-100">
+                {BRAND.name}
+              </span>
+              <p className="mt-0.5 truncate text-[10px] font-medium leading-tight text-zinc-500">
+                {BRAND.caption}
+              </p>
             </div>
-            <span className="text-base font-semibold text-zinc-100">
-              JobTrack AI
-            </span>
           </Link>
           <Button
             variant="ghost"
@@ -92,7 +97,7 @@ export function AppSidebar({
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
+        <nav className="app-scroll min-h-0 flex-1 space-y-0.5 px-3 py-2">
           {navItems.map((item) => {
             const isActive =
               pathname === item.href ||
@@ -117,6 +122,11 @@ export function AppSidebar({
                   )}
                 />
                 {item.label}
+                {"pro" in item && item.pro && (
+                  <span className="ml-auto rounded-full bg-violet-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-violet-300 ring-1 ring-violet-500/25">
+                    {BRAND.premiumBadge}
+                  </span>
+                )}
               </Link>
             );
           })}

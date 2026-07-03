@@ -1,48 +1,36 @@
 import { signIn } from "@/lib/auth";
-import { Activity, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BRAND } from "@/lib/brand";
+import { TrackoraLogo } from "@/components/ui/trackora-logo";
 
 export default function LoginPage() {
   return (
-    <div className="dashboard-bg relative flex min-h-screen items-center justify-center overflow-hidden p-4">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.15),transparent_70%)]" />
+    <div className="dashboard-bg app-scroll relative h-full">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.18),transparent_70%)]" />
 
-      <div className="relative w-full max-w-md space-y-8">
-        <div className="flex flex-col items-center gap-4 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-violet-600 shadow-xl glow-purple">
-            <Activity className="h-8 w-8 text-white pulse-dot" />
-          </div>
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-zinc-100">
-              JobTrack AI
-            </h1>
-            <p className="mt-2 text-sm text-zinc-500">
-              AI-powered job application intelligence
-            </p>
-          </div>
+      <div className="relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center space-y-8 p-4">
+        <div className="flex flex-col items-center gap-5 text-center">
+          <TrackoraLogo size="xl" className="max-h-28" />
+          <p className="max-w-xs text-center text-sm leading-snug text-violet-400/90">
+            {BRAND.tagline}
+          </p>
         </div>
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#0d1117]/90 p-8 card-surface backdrop-blur-sm">
-          <div className="mb-6 flex items-center gap-2 rounded-xl border border-violet-500/20 bg-violet-500/10 px-3 py-2">
-            <Sparkles className="h-4 w-4 text-violet-400" />
-            <span className="text-xs text-violet-300">
-              Automatically scans Gmail for job updates
-            </span>
-          </div>
-
-          <p className="mb-6 text-sm leading-relaxed text-zinc-400">
-            Connect your Google account to scan Gmail for job application
-            updates, classify emails with AI, and track your progress in one
-            dashboard.
+          <h2 className="mb-2 text-lg font-semibold text-zinc-100">
+            {BRAND.headline}
+          </h2>
+          <p className="mb-6 text-sm leading-relaxed text-zinc-500">
+            {BRAND.shortDescription}
           </p>
 
           <form
             action={async () => {
               "use server";
-              await signIn("google", { redirectTo: "/" });
+              await signIn("google", { redirectTo: "/dashboard" });
             }}
           >
-            <Button type="submit" className="h-11 w-full text-base">
+            <Button type="submit" className="h-11 w-full text-base glow-purple-sm">
               <svg className="mr-2 h-5 w-5" viewBox="0 0 24 24">
                 <path
                   fill="currentColor"
@@ -67,7 +55,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-xs text-zinc-600">
-          Secure OAuth · Tokens never exposed to the browser
+          Private & secure · OAuth protected
         </p>
       </div>
     </div>

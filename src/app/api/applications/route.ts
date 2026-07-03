@@ -3,6 +3,10 @@ import type { ApplicationStatus } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getDefaultResumeId } from "@/lib/resumes";
+import {
+  applicationLatestEmailInclude,
+  sortApplicationsByLatestActivity,
+} from "@/lib/applications";
 
 const VALID_STATUSES: ApplicationStatus[] = [
   "APPLIED",
@@ -21,14 +25,15 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const applications = await prisma.application.findMany({
-    where: { userId: session.user.id },
-    include: {
-      emails: { orderBy: { receivedAt: "asc" } },
-      resume: true,
-    },
-    orderBy: { updatedAt: "desc" },
-  });
+  const applications = sortApplicationsByLatestActivity(
+    await prisma.application.findMany({
+      where: { userId: session.user.id },
+      include: {
+        resume: true,
+        ...applicationLatestEmailInclude,
+      },
+    })
+  );
 
   return NextResponse.json(applications);
 }

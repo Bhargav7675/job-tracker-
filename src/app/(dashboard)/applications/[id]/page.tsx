@@ -5,6 +5,7 @@ import { ArrowLeft, Calendar, FileText, Hash } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { StatusBadge } from "@/components/dashboard/status-badge";
+import { HealthBadge } from "@/components/ui/health-badge";
 import { CompanyLogo } from "@/components/ui/company-logo";
 import { ApplicationTimeline } from "@/components/dashboard/application-timeline";
 import { ResumeSelector } from "@/components/dashboard/resume-selector";
@@ -29,7 +30,7 @@ export default async function ApplicationDetailPage({
     where: { id, userId: session.user.id },
     include: {
       resume: true,
-      emails: { orderBy: { receivedAt: "asc" } },
+      emails: { orderBy: { receivedAt: "desc" } },
     },
   });
 
@@ -42,30 +43,27 @@ export default async function ApplicationDetailPage({
     orderBy: { createdAt: "desc" },
   });
 
-  const latestEmail = application.emails[application.emails.length - 1];
+  const latestEmail = application.emails[0];
   const showCta = application.latestStatus === "ASSESSMENT";
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
       <Link
         href="/applications"
         className="inline-flex items-center gap-2 text-sm text-zinc-500 transition-colors hover:text-violet-400"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to Applications
+        Back
       </Link>
 
-      <div className="rounded-2xl border border-white/[0.07] bg-[#0d1117]/80 p-5 card-surface sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <CompanyLogo company={application.companyName} size="lg" />
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-xl font-bold tracking-tight text-zinc-100 sm:text-2xl">
-                {application.jobTitle ?? "Role not specified"}
-              </h1>
-              <StatusBadge status={application.latestStatus} />
-            </div>
-            <p className="mt-1.5 text-sm text-zinc-500">
+      <div className="rounded-2xl border border-white/[0.07] bg-[#0d1117]/80 p-4 card-surface sm:p-6">
+        <div className="flex items-start gap-3 sm:items-center sm:gap-4">
+          <CompanyLogo company={application.companyName} size="md" />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-bold leading-snug tracking-tight text-zinc-100 sm:text-2xl">
+              {application.jobTitle ?? "Role not specified"}
+            </h1>
+            <p className="mt-1 truncate text-sm text-zinc-500">
               {application.companyName}
               {application.roleId && (
                 <span className="ml-2 font-mono text-xs text-zinc-600">
@@ -73,6 +71,14 @@ export default async function ApplicationDetailPage({
                 </span>
               )}
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <StatusBadge status={application.latestStatus} />
+              <HealthBadge
+                latestStatus={application.latestStatus}
+                updatedAt={application.updatedAt}
+                appliedDate={application.appliedDate}
+              />
+            </div>
           </div>
         </div>
       </div>

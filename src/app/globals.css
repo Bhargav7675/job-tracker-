@@ -17,6 +17,15 @@
   --ring: #8b5cf6;
   --sidebar: #0b0c14;
   --glow: rgba(139, 92, 246, 0.15);
+
+  /* Accent palette (overridden by ThemeProvider) */
+  --brand-300: #c4b5fd;
+  --brand-400: #a78bfa;
+  --brand-500: #8b5cf6;
+  --brand-600: #7c3aed;
+  --brand-700: #6d28d9;
+  --brand-rgb: 139, 92, 246;
+  --brand-secondary-rgb: 6, 182, 212;
 }
 
 @theme inline {
@@ -35,7 +44,15 @@
   --color-border: var(--border);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
-  --font-sans: var(--font-geist-sans);
+  /* Remap violet utilities to the active accent theme */
+  --color-violet-300: var(--brand-300);
+  --color-violet-400: var(--brand-400);
+  --color-violet-500: var(--brand-500);
+  --color-violet-600: var(--brand-600);
+  --color-violet-700: var(--brand-700);
+  --color-violet-800: var(--brand-700);
+  --color-violet-900: var(--brand-700);
+  --font-sans: var(--font-plus-jakarta), var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
 }
 
@@ -43,8 +60,13 @@
   border-color: var(--border);
 }
 
-html {
+html,
+body {
   color-scheme: dark;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
 body {
@@ -53,31 +75,57 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
+/* Scrollable regions (desktop mouse wheel + mobile touch) */
+.app-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .app-scroll {
+    touch-action: pan-y;
+  }
+}
+
 /* Ambient mesh background */
 .dashboard-bg {
   background-color: #0b0c14;
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(124, 58, 237, 0.18), transparent),
-    radial-gradient(ellipse 60% 40% at 100% 0%, rgba(59, 130, 246, 0.06), transparent),
-    radial-gradient(ellipse 50% 30% at 0% 100%, rgba(139, 92, 246, 0.08), transparent);
+    radial-gradient(
+      ellipse 80% 50% at 50% -20%,
+      rgba(var(--brand-rgb), 0.18),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 60% 40% at 100% 0%,
+      rgba(var(--brand-secondary-rgb), 0.08),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 50% 30% at 0% 100%,
+      rgba(var(--brand-rgb), 0.08),
+      transparent
+    );
 }
 
 .sidebar-active {
   background: linear-gradient(
     90deg,
-    rgba(139, 92, 246, 0.22) 0%,
-    rgba(139, 92, 246, 0.04) 100%
+    rgba(var(--brand-rgb), 0.22) 0%,
+    rgba(var(--brand-rgb), 0.04) 100%
   );
-  border: 1px solid rgba(139, 92, 246, 0.28);
-  box-shadow: 0 0 20px rgba(139, 92, 246, 0.12);
+  border: 1px solid rgba(var(--brand-rgb), 0.28);
+  box-shadow: 0 0 20px rgba(var(--brand-rgb), 0.12);
 }
 
 .glow-purple-sm {
-  box-shadow: 0 0 16px rgba(139, 92, 246, 0.2);
+  box-shadow: 0 0 16px rgba(var(--brand-rgb), 0.2);
 }
 
 .glow-purple {
-  box-shadow: 0 0 28px rgba(139, 92, 246, 0.35);
+  box-shadow: 0 0 28px rgba(var(--brand-rgb), 0.35);
 }
 
 .pulse-dot {
@@ -108,10 +156,10 @@ body {
 }
 
 .card-hover:hover {
-  border-color: rgba(139, 92, 246, 0.2);
+  border-color: rgba(var(--brand-rgb), 0.2);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.05) inset,
-    0 0 0 1px rgba(139, 92, 246, 0.08),
+    0 0 0 1px rgba(var(--brand-rgb), 0.08),
     0 16px 40px -20px rgba(0, 0, 0, 0.6);
 }
 
@@ -141,5 +189,56 @@ body {
 }
 
 ::selection {
-  background: rgba(139, 92, 246, 0.35);
+  background: rgba(var(--brand-rgb), 0.35);
+}
+
+/* Premium motion */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.45s ease-out both;
+}
+
+.animate-slide-up {
+  animation: slide-up 0.35s ease-out both;
+}
+
+.glass-card {
+  background: rgba(13, 17, 23, 0.72);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 12px 32px -16px rgba(0, 0, 0, 0.55);
+}
+
+.chart-enter {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.chart-enter-active {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.5s ease-out, transform 0.5s ease-out;
 }

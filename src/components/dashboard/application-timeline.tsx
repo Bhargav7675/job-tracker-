@@ -2,7 +2,7 @@ import type { ApplicationEmail } from "@prisma/client";
 import { Mail } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmailStatusBadge } from "@/components/dashboard/status-badge";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, decodeHtmlEntities } from "@/lib/utils";
 
 export function ApplicationTimeline({
   emails,
@@ -68,7 +68,7 @@ export function ApplicationTimeline({
                 </div>
                 {email.snippet && (
                   <p className="mt-3 text-sm leading-relaxed text-zinc-400 line-clamp-3">
-                    {email.snippet}
+                    {decodeHtmlEntities(email.snippet)}
                   </p>
                 )}
               </div>

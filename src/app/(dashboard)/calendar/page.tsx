@@ -1,24 +1,46 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Calendar } from "lucide-react";
+import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { buildCalendarEvents } from "@/lib/calendar-events";
+import { CalendarView } from "@/components/calendar/calendar-view";
+import { EmptyState } from "@/components/dashboard/empty-state";
 
-export default function CalendarPage() {
+export default async function CalendarPage() {
+  const session = await auth();
+  if (!session?.user?.id) return null;
+
+  const applications = await db.application.findMany({
+    where: { userId: session.user.id },
+    select: {
+      id: true,
+      companyName: true,
+      jobTitle: true,
+      appliedDate: true,
+      deadline: true,
+      latestStatus: true,
+    },
+  });
+
+  const events = buildCalendarEvents(applications);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
       <div>
-        <h2 className="text-xl font-semibold text-zinc-100">Calendar</h2>
-        <p className="text-sm text-zinc-500">
-          Upcoming interviews and deadlines
+        <h2 className="text-2xl font-bold tracking-tight text-zinc-100">
+          Calendar
+        </h2>
+        <p className="mt-1 text-sm text-zinc-500">
+          Applied dates, deadlines, and interviews from your pipeline
         </p>
       </div>
-      <Card>
-        <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-          <Calendar className="mb-4 h-12 w-12 text-zinc-600" />
-          <p className="font-medium text-zinc-300">No upcoming events</p>
-          <p className="mt-1 text-sm text-zinc-500">
-            Interview dates and assessment deadlines will appear here
-          </p>
-        </CardContent>
-      </Card>
+
+      {events.length === 0 ? (
+        <EmptyState
+          title="No events yet"
+          description="Sync Gmail to populate applied dates and deadlines on your calendar."
+        />
+      ) : (
+        <CalendarView events={events} />
+      )}
     </div>
   );
 }

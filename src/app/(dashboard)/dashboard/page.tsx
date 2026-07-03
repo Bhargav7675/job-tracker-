@@ -2,17 +2,21 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { getDashboardStats, markStaleApplications } from "@/services/applications/aggregate";
+import { BRAND } from "@/lib/brand";
+import { markStaleApplications } from "@/services/applications/aggregate";
+import { getDashboardStatsWithTrends } from "@/lib/stats-trends";
 import { StatsCards } from "@/components/dashboard/stats-cards";
 import { ApplicationsChart } from "@/components/dashboard/applications-chart";
 import { StatusDonutChart } from "@/components/dashboard/status-donut";
+import { DashboardInsightsFeed } from "@/components/dashboard/dashboard-insights-feed";
 import { RecentApplicationsTable } from "@/components/dashboard/recent-applications-table";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { buildStatusDistribution } from "@/lib/chart-data";
 import {
-  buildApplicationsOverTime,
-  buildStatusDistribution,
-} from "@/lib/chart-data";
+  applicationLatestEmailInclude,
+  sortApplicationsByLatestActivity,
+} from "@/lib/applications";
 import { isGmailConnected } from "@/services/gmail/client";
 
 export default async function DashboardPage() {
@@ -20,9 +24,9 @@ export default async function DashboardPage() {
   if (!session?.user?.id) return null;
 
   await markStaleApplications(session.user.id);
-  const [stats, gmailConnected, allApplications, recentApplications] =
+  const [statsWithTrends, gmailConnected, allApplications, recentApplicationsRaw, recentEmails] =
     await Promise.all([
-      getDashboardStats(session.user.id),
+      getDashboardStatsWithTrends(session.user.id),
       isGmailConnected(session.user.id),
       db.application.findMany({
         where: { userId: session.user.id },
@@ -30,34 +34,56 @@ export default async function DashboardPage() {
       }),
       db.application.findMany({
         where: { userId: session.user.id },
-        include: { resume: true },
-        orderBy: { updatedAt: "desc" },
-        take: 6,
+        include: { resume: true, ...applicationLatestEmailInclude },
+      }),
+      db.applicationEmail.findMany({
+        where: {
+          application: { userId: session.user.id },
+          classification: { not: "NOT_RELEVANT" },
+        },
+        include: {
+          application: { select: { companyName: true } },
+        },
+        orderBy: { receivedAt: "desc" },
+        take: 8,
       }),
     ]);
 
-  const chartData = buildApplicationsOverTime(allApplications);
   const statusData = buildStatusDistribution(allApplications);
+  const chartApplications = allApplications.map((a) => ({
+    appliedDate: a.appliedDate?.toISOString() ?? null,
+    createdAt: a.createdAt.toISOString(),
+  }));
+  const recentApplications = sortApplicationsByLatestActivity(
+    recentApplicationsRaw
+  );
+
+  const activities = recentEmails
+    .filter((e) => e.application)
+    .map((e) => ({
+      id: e.id,
+      companyName: e.application!.companyName,
+      subject: e.subject,
+      classification: e.classification,
+      receivedAt: e.receivedAt,
+    }));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
-            Dashboard
+            Overview
           </h2>
-          <p className="mt-1 text-sm text-zinc-500">
-            Track your job search at a glance
-          </p>
+          <p className="mt-1 text-sm text-zinc-500">{BRAND.headline}</p>
         </div>
       </div>
 
       {!gmailConnected && (
-        <Card className="border-amber-500/20 bg-amber-500/5">
+        <Card className="border-amber-500/20 bg-amber-500/5 glass-card">
           <CardContent className="flex flex-col items-start justify-between gap-3 py-4 sm:flex-row sm:items-center">
             <p className="text-sm text-amber-300">
-              Gmail is not connected. Connect to start syncing applications
-              automatically.
+              Connect Gmail to automatically track your applications.
             </p>
             <Button variant="outline" size="sm" asChild>
               <Link href="/settings">
@@ -69,13 +95,13 @@ export default async function DashboardPage() {
         </Card>
       )}
 
-      <StatsCards stats={stats} />
+      <StatsCards stats={statsWithTrends} trends={statsWithTrends.trends} />
+
+      <ApplicationsChart applications={chartApplications} />
 
       <div className="flex flex-col gap-4 xl:flex-row xl:gap-6">
-        <div className="flex-1">
-          <ApplicationsChart data={chartData} />
-        </div>
         <StatusDonutChart data={statusData} />
+        <DashboardInsightsFeed activities={activities} />
       </div>
 
       <RecentApplicationsTable applications={recentApplications} />
