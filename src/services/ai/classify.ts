@@ -49,6 +49,29 @@ export function isLikelyJobEmail(email: ParsedEmail): boolean {
   return JOB_SIGNAL_PATTERN.test(haystack) || JOB_SENDER_PATTERN.test(email.sender);
 }
 
+export function extractJobTitleFromText(
+  subject: string,
+  body = ""
+): string | null {
+  const text = `${subject} ${body.slice(0, 500)}`;
+  const patterns = [
+    /(?:application|applied|applying)(?:\s+for)?[:\s]+(.+?)(?:\s+at\s+|\s+-\s+|\s+\||$)/i,
+    /(?:position|role|job)[:\s]+(.+?)(?:\s+at\s+|\s+-\s+|\s+\||$)/i,
+    /(?:for the|for)\s+(.+?)\s+(?:position|role|opening)/i,
+    /\b((?:senior|staff|principal|lead|junior)?\s*(?:software|data|machine learning|product|marketing|business|financial|research)\s+(?:engineer|scientist|manager|analyst|intern)(?:\s+[IVX]+)?)\b/i,
+  ];
+
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match?.[1]) {
+      const title = match[1].trim().replace(/\s+/g, " ");
+      if (title.length >= 3 && title.length <= 80) return title;
+    }
+  }
+
+  return null;
+}
+
 export function extractCompanyFromSubject(subject: string): string | null {
   const patterns = [
     /thank you for applying(?:\s+to)?\s+(.+?)(?:\s*[-–—|!]|$)/i,
@@ -153,13 +176,17 @@ function getFallbackResult(email: ParsedEmail): ClassificationResult {
     extractCompanyFromSubject(email.subject) ??
     extractCompanyFromSender(email.sender);
 
+  const jobTitle =
+    extractJobTitleFromText(email.subject, email.body) ??
+    extractJobTitleFromText(email.snippet);
+
   return {
     classification,
     confidenceScore: classification === "NOT_RELEVANT" ? 0.2 : 0.45,
     summary: email.snippet,
     extracted: {
       companyName,
-      jobTitle: null,
+      jobTitle,
       roleId: null,
       appliedDate: email.receivedAt.toISOString(),
       latestStatus: classification,
@@ -214,13 +241,18 @@ Body: ${email.body.slice(0, 4000)}
       extractCompanyFromSubject(email.subject) ??
       extractCompanyFromSender(email.sender);
 
+    const jobTitle =
+      parsed.extracted?.jobTitle ??
+      extractJobTitleFromText(email.subject, email.body) ??
+      extractJobTitleFromText(email.snippet);
+
     return {
       classification: parsed.classification as EmailStatus,
       confidenceScore: parsed.confidenceScore ?? 0.5,
       summary: parsed.summary ?? "",
       extracted: {
         companyName,
-        jobTitle: parsed.extracted?.jobTitle ?? null,
+        jobTitle,
         roleId: parsed.extracted?.roleId ?? null,
         appliedDate: parsed.extracted?.appliedDate ?? null,
         latestStatus: parsed.extracted?.latestStatus ?? null,
